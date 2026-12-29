@@ -28,7 +28,7 @@ Follow this order. Each step is safe while the previous version is still live.
 
 1. Run `supabase/migrations/20261229000200_encrypted_text.sql` in the Supabase SQL editor.
 2. Create a key with `openssl rand -base64 32`, and save it in a password manager.
-3. Add it as `TEXT_ENCRYPTION_KEY` in Vercel, and in `.env.local`. Use the same value in both.
+3. Add it as `TEXT_ENCRYPTION_KEY` in Vercel for both Production and Preview, and in `.env.local`. Use the same value in both.
 4. Deploy. The build fails if the key is missing or malformed, which leaves the previous version running.
 5. Switch every mobile app to the web API. Older versions show `enc:v1:...` for anything saved from now on.
 6. Save a small edit to a trip in the live app, so the converter can check that the keys match.
