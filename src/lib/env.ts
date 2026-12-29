@@ -6,7 +6,11 @@ export const env = createEnv({
     SUPABASE_URL: z.string().url(),
     SUPABASE_ANON_KEY: z.string(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
-    TEXT_ENCRYPTION_KEY: z.string().min(1),
+    // Checked at build time, so a mistyped key stops the deploy instead of breaking the live app.
+    TEXT_ENCRYPTION_KEY: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9+/]{43}=$/, 'Must be 32 random bytes in base64: openssl rand -base64 32'),
     CRON_SECRET: z.string().min(1).optional(),
     MAPBOX_TOKEN: z.string().optional(),
     AUTH_DISABLED: z
