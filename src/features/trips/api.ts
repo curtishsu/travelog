@@ -190,7 +190,8 @@ export async function updateTrip(tripId: string, payload: TripUpdatePayload) {
     body: JSON.stringify({
       ...payload,
       reflection: payload.reflection ?? undefined,
-      tripGroupId: payload.tripGroupId ?? null,
+      // Left out unless the caller sets it: null tells the server to remove the trip's groups.
+      tripGroupId: payload.tripGroupId,
       companionGroupIds: payload.companionGroupIds,
       companionPersonIds: payload.companionPersonIds
     })
