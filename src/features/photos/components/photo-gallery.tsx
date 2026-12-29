@@ -63,6 +63,7 @@ export function PhotoGallery({ photos, onDelete, layout = 'grid' }: PhotoGallery
             <button type="button" className="h-full w-full" onClick={() => openLightbox(index)}>
               <Image
                 src={photo.thumbnail_url}
+                unoptimized
                 alt="Trip day photo"
                 fill
                 className="object-cover transition duration-300 group-hover:scale-105"
@@ -98,6 +99,7 @@ export function PhotoGallery({ photos, onDelete, layout = 'grid' }: PhotoGallery
           <div className="group relative mx-auto h-[60vh] max-h-[80vh] w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl">
             <Image
               src={activePhoto.full_url}
+              unoptimized
               alt="Trip day photo"
               fill
               className="object-contain"

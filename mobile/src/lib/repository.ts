@@ -186,12 +186,8 @@ export async function deleteTrip(tripId: string) {
 }
 
 function extractStoragePath(url: string) {
-  const marker = '/storage/v1/object/public/photos/';
-  const index = url.indexOf(marker);
-  if (index === -1) {
-    return null;
-  }
-  return decodeURIComponent(url.slice(index + marker.length));
+  const path = url.match(/\/storage\/v1\/object\/(?:public|sign)\/photos\/([^?#]+)/)?.[1];
+  return path ? decodeURIComponent(path) : null;
 }
 
 export async function deletePhoto(photoId: string, fullUrl?: string | null, thumbnailUrl?: string | null) {

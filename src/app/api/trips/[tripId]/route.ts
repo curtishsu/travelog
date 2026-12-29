@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { getDateRange, getTripDuration, toISODate } from '@/lib/date';
 import { badRequest, noContent, notFound, ok, serverError, unauthorized } from '@/lib/http';
 import { tripUpdateSchema } from '@/lib/schemas/trips';
+import { signTripDayPhotos } from '@/lib/storage';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { RequestSupabaseClient } from '@/lib/supabase/context';
 import { deriveTripStatus } from '@/lib/trips/status';
@@ -95,6 +96,7 @@ export async function GET(_: NextRequest, context: { params: { tripId: string } 
   }
 
   const trip = normalizeTripApiResponse(normalizeTripDetail(data as TripDetail));
+  trip.trip_days = await signTripDayPhotos(supabase, user.id, trip.trip_days);
 
   return ok({ trip });
 }
@@ -511,6 +513,7 @@ export async function PATCH(request: NextRequest, context: { params: { tripId: s
     }
 
     const trip = normalizeTripApiResponse(normalizeTripDetail(updatedTrip as unknown as TripDetail));
+    trip.trip_days = await signTripDayPhotos(supabase, userId, trip.trip_days);
 
     return ok({
       trip,

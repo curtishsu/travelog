@@ -885,6 +885,7 @@ export function TimelinePlayer({ locations }: TimelinePlayerProps) {
             <div className="relative h-28 w-full">
               <Image
                 src={photoMoment.thumbnailUrl}
+                unoptimized
                 alt="Timeline memory"
                 fill
                 sizes="176px"
@@ -911,6 +912,7 @@ export function TimelinePlayer({ locations }: TimelinePlayerProps) {
                     <div className="relative h-44 w-full">
                       <Image
                         src={photoMoment.thumbnailUrl}
+                        unoptimized
                         alt="Favorite day photo"
                         fill
                         sizes="(min-width: 768px) 520px, 92vw"

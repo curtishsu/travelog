@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import heicConvert from 'heic-convert';
 
 import { badRequest, created, serverError, unauthorized } from '@/lib/http';
+import { signPhotos } from '@/lib/storage';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { Database } from '@/types/database';
 
@@ -289,7 +290,9 @@ export async function POST(request: NextRequest) {
       timings
     });
 
-    return created({ photo: typedPhoto });
+    const [signedPhoto] = await signPhotos(supabase, user.id, [typedPhoto]);
+
+    return created({ photo: signedPhoto });
   } catch (error) {
     console.error('[POST /api/photos/upload] failed', {
       message: error instanceof Error ? error.message : String(error),

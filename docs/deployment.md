@@ -15,12 +15,31 @@ This document covers the recommended process for deploying Passport to productio
    npx supabase link --project-ref <your-project-ref>
    npx supabase db push
    ```
-4. Create a storage bucket named `photos` and mark it as **public**. The photo upload flow expects the following folder structure:
+4. The migrations create a **private** storage bucket named `photos` with rules that limit each user to their own folder. If the bucket already exists, turn off **Public bucket** in its settings (see [Making an existing bucket private](#making-an-existing-bucket-private)). The photo upload flow expects the following folder structure:
    ```
    photos/{userId}/{tripId}/{tripDayId}/full/<uuid>.<ext>
    photos/{userId}/{tripId}/{tripDayId}/thumb/<uuid>.jpg
    ```
 5. (Optional) Enable image resizing on the bucket if you want automatic thumbnail generation. The current implementation produces thumbnails client-side, but resizing can be offloaded to Supabase Edge Functions if desired.
+
+### Making an existing bucket private
+
+The app saves each photo's permanent storage URL and swaps it for a signed link that lasts one hour when a signed-in owner loads a trip. For a project whose `photos` bucket is still public, do these in order so photos keep loading:
+
+1. In the Supabase SQL editor, run `supabase/migrations/20261229000100_private_photo_storage.sql`. It is safe to run again.
+2. In the SQL editor, check that every photo is stored in its owner's folder. This should return 0; any photo it counts would stop loading.
+   ```sql
+   select count(*)
+   from public.photos p
+   join public.trips t on t.id = p.trip_id
+   cross join lateral unnest(array[p.full_url, p.thumbnail_url]) as url
+   where url like '%/storage/v1/object/public/photos/%'
+     and split_part(split_part(url, '/object/public/photos/', 2), '/', 1) <> t.user_id::text;
+   ```
+3. Deploy the app, and update any mobile builds in use.
+4. In Supabase, open Storage, edit the `photos` bucket and turn off **Public bucket**. Copies of public links cached by the CDN can keep working for up to about an hour.
+
+To undo step 4, turn **Public bucket** back on.
 
 ## 2. Environment variables
 

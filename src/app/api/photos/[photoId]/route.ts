@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 
 import { noContent, serverError, unauthorized } from '@/lib/http';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
-import { removeStorageObjectByUrl } from '@/lib/storage';
+import { removeOwnedPhotoObjects } from '@/lib/storage';
 import type { Database } from '@/types/database';
 
 type Params = { params: { photoId: string } };
@@ -40,10 +40,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
       return unauthorized();
     }
 
-    await Promise.all([
-      removeStorageObjectByUrl(photo.thumbnail_url),
-      removeStorageObjectByUrl(photo.full_url)
-    ]);
+    await removeOwnedPhotoObjects([photo.thumbnail_url, photo.full_url], userId);
   }
 
   const { error: deleteError } = await supabase.from('photos').delete().eq('id', photoId);

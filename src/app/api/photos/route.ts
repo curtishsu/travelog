@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 
 import { badRequest, created, serverError, unauthorized } from '@/lib/http';
 import { photoCreateSchema } from '@/lib/schemas/trips';
+import { signPhotos } from '@/lib/storage';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { Database } from '@/types/database';
 
@@ -74,7 +75,9 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    return created({ photo: typedPhoto });
+    const [signedPhoto] = typedPhoto ? await signPhotos(supabase, userId, [typedPhoto]) : [null];
+
+    return created({ photo: signedPhoto });
   } catch (error) {
     console.error('[POST /api/photos] failed', error);
     return serverError('Failed to save photo metadata.');

@@ -4,6 +4,7 @@ import { calculateStats } from '@/features/stats/calculate';
 import type { StatsSummary } from '@/features/stats/types';
 import { normalizeTripDetail } from '@/features/trips/privacy';
 import type { TripDetail } from '@/features/trips/types';
+import { signTripDayPhotos } from '@/lib/storage';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { Database } from '@/types/database';
 
@@ -96,6 +97,7 @@ export async function loadTripDetail(tripId: string): Promise<TripDetailResult> 
 
   const rawTrip = data as unknown as TripDetail;
   const trip = normalizeTripDetail(rawTrip);
+  trip.trip_days = await signTripDayPhotos(supabase, userId ?? '', trip.trip_days);
 
   const normalizedGroup = trip.trip_group
     ? {
@@ -280,6 +282,13 @@ export async function loadMapLocations(filters?: {
     }
   >;
 
+  const signedDays = await signTripDayPhotos(
+    supabase,
+    userId,
+    typedTrips.flatMap((trip) => trip.trip_days ?? [])
+  );
+  const photosByDayId = new Map(signedDays.map((day) => [day.id, day.photos]));
+
   const entries: MapLocationEntry[] = [];
 
   for (const trip of typedTrips) {
@@ -317,7 +326,7 @@ export async function loadMapLocations(filters?: {
 
     for (const tripDay of trip.trip_days ?? []) {
       const hashtags = (tripDay.trip_day_hashtags ?? []).map((tag) => tag.hashtag);
-      const dayPhotos = (tripDay.photos ?? []).map((photo) => ({
+      const dayPhotos = (photosByDayId.get(tripDay.id) ?? []).map((photo) => ({
         id: photo.id,
         thumbnailUrl: photo.thumbnail_url,
         fullUrl: photo.full_url

@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
 
+import type { TripDetail } from '@/features/trips/types';
 import { getDateRange, getTripDuration, toISODate } from '@/lib/date';
 import { badRequest, created, ok, serverError, unauthorized } from '@/lib/http';
 import { tripCreateSchema } from '@/lib/schemas/trips';
+import { signTripDayPhotos } from '@/lib/storage';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { RequestSupabaseClient } from '@/lib/supabase/context';
 import { normalizeTimeZone } from '@/lib/timezone';
@@ -51,7 +53,21 @@ export async function GET(request: NextRequest) {
       return serverError('Failed to fetch trips.');
     }
 
-    return ok({ trips: detailedTrips ?? [] });
+    // One signing request covers the photos of every trip.
+    const trips = (detailedTrips ?? []) as unknown as TripDetail[];
+    const signedDays = await signTripDayPhotos(
+      supabase,
+      userId,
+      trips.flatMap((trip) => trip.trip_days)
+    );
+    const daysById = new Map(signedDays.map((day) => [day.id, day]));
+
+    return ok({
+      trips: trips.map((trip) => ({
+        ...trip,
+        trip_days: trip.trip_days.map((day) => daysById.get(day.id) ?? day)
+      }))
+    });
   }
 
   const { data, error } = await supabase
