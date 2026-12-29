@@ -26,7 +26,7 @@ Someone looking at the database sees `enc:v1:...` instead of the text.
 
 Follow this order. Each step is safe while the previous version is still live.
 
-1. Run `supabase/migrations/20261229000100_encrypted_text.sql` in the Supabase SQL editor.
+1. Run `supabase/migrations/20261229000200_encrypted_text.sql` in the Supabase SQL editor.
 2. Create a key with `openssl rand -base64 32`, and save it in a password manager.
 3. Add it as `TEXT_ENCRYPTION_KEY` in Vercel, and in `.env.local`. Use the same value in both.
 4. Deploy. The build fails if the key is missing, which leaves the previous version running.
