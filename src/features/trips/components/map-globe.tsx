@@ -705,6 +705,7 @@ export function MapGlobe({ locations }: MapGlobeProps) {
                         >
                           <Image
                             src={photo.thumbnailUrl}
+                            unoptimized
                             alt="Trip day photo"
                             fill
                             className="object-cover"
@@ -788,6 +789,7 @@ export function MapGlobe({ locations }: MapGlobeProps) {
                 <div className="relative h-[70vh] max-h-[760px] w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl">
                   <Image
                     src={lightboxPhoto.fullUrl}
+                    unoptimized
                     alt="Trip day photo"
                     fill
                     className="object-contain"

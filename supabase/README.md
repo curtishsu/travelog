@@ -5,7 +5,7 @@
 3. Copy `.env.example` to `.env.local` and fill in both public and server-side keys.
 4. Start the local stack: `supabase start`.
 5. Apply migrations: `supabase db reset`.
-6. Create a storage bucket named `trip-photos` with public read disabled.
+6. The migrations create a private storage bucket named `photos`. Keep public read disabled.
 7. Configure auth email templates as desired.
 8. Deploy migrations to remote: `supabase db push`.
 

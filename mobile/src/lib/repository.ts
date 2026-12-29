@@ -98,7 +98,7 @@ export async function getTripDetail(tripId: string): Promise<TripDetail> {
     throw error ?? new Error('Trip not found.');
   }
 
-  return normalizeTripDetail(data as TripDetail);
+  return signTripPhotos(normalizeTripDetail(data as TripDetail));
 }
 
 export async function getGuestModeSettings(): Promise<GuestModeSettings> {
@@ -223,13 +223,47 @@ export async function deleteTrip(tripId: string) {
   }
 }
 
+const SIGNED_PHOTO_URL_TTL_SECONDS = 60 * 60;
+
 function extractStoragePath(url: string) {
-  const marker = '/storage/v1/object/public/photos/';
-  const index = url.indexOf(marker);
-  if (index === -1) {
-    return null;
+  const path = url.match(/\/storage\/v1\/object\/(?:public|sign)\/photos\/([^?#]+)/)?.[1];
+  return path ? decodeURIComponent(path) : null;
+}
+
+/** Replaces stored photo URLs with links that expire, so photos load from the private bucket. */
+async function signTripPhotos(trip: TripDetail): Promise<TripDetail> {
+  const paths = trip.trip_days
+    .flatMap((day) => day.photos ?? [])
+    .flatMap((photo) => [photo.thumbnail_url, photo.full_url])
+    .map(extractStoragePath)
+    .filter((path): path is string => path !== null);
+
+  if (!paths.length) {
+    return trip;
   }
-  return decodeURIComponent(url.slice(index + marker.length));
+
+  const { data, error } = await supabase.storage
+    .from('photos')
+    .createSignedUrls(paths, SIGNED_PHOTO_URL_TTL_SECONDS);
+  if (error) {
+    console.warn('Failed to sign photo URLs', error);
+    return trip;
+  }
+
+  const signedByPath = new Map(data.map((item) => [item.path, item.error ? null : item.signedUrl]));
+  const sign = (url: string) => signedByPath.get(extractStoragePath(url)) || url;
+
+  return {
+    ...trip,
+    trip_days: trip.trip_days.map((day) => ({
+      ...day,
+      photos: (day.photos ?? []).map((photo) => ({
+        ...photo,
+        thumbnail_url: sign(photo.thumbnail_url),
+        full_url: sign(photo.full_url),
+      })),
+    })),
+  };
 }
 
 export async function deletePhoto(photoId: string, fullUrl?: string | null, thumbnailUrl?: string | null) {
