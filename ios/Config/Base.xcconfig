@@ -1,0 +1,7 @@
+// Defaults, overridden by Secrets.xcconfig (not in git).
+SUPABASE_HOST =
+SUPABASE_ANON_KEY =
+MAPBOX_PUBLIC_TOKEN =
+WEB_APP_HOST =
+
+#include? "Secrets.xcconfig"

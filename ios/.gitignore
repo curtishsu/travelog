@@ -1,0 +1,11 @@
+# Your Supabase and Mapbox keys
+Config/Secrets.xcconfig
+.env
+.env.*
+
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.swiftpm/
+.DS_Store
