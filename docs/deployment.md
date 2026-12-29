@@ -49,6 +49,7 @@ Create a `.env.local` file for local development and configure the following key
 SUPABASE_URL=<project-url>
 SUPABASE_ANON_KEY=<anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+TEXT_ENCRYPTION_KEY=<output of: openssl rand -base64 32>
 
 NEXT_PUBLIC_SUPABASE_URL=<project-url>
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
@@ -57,6 +58,8 @@ MAPBOX_TOKEN=<mapbox-secret-token-or-same-as-public>
 ```
 
 For production deployments (Vercel), add the same variables to the project settings. **Never expose the service role key to the browser**—it is only used in API routes and runs on the server.
+
+`TEXT_ENCRYPTION_KEY` encrypts everyone's trip text. Keep a copy in a password manager and never change it: without it, saved text cannot be recovered. See [text_encryption.md](text_encryption.md).
 
 ## 3. Mapbox configuration
 

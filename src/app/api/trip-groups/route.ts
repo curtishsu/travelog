@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 
 import { badRequest, created, ok, serverError, unauthorized } from '@/lib/http';
+import { getOrCreatePersonId } from '@/lib/people';
 import { tripGroupCreateSchema } from '@/lib/schemas/trip-groups';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { RequestSupabaseClient } from '@/lib/supabase/context';
@@ -22,62 +23,6 @@ function normalizeFirstName(value: string | undefined | null) {
 function normalizeLastName(value: string | undefined | null) {
   const trimmed = (value ?? '').trim();
   return trimmed.length ? trimmed : null;
-}
-
-async function getOrCreatePersonId(
-  supabase: RequestSupabaseClient,
-  userId: string,
-  firstName: string,
-  lastName: string | null
-): Promise<string> {
-  const first = firstName.trim();
-  const last = lastName?.trim() ? lastName.trim() : null;
-
-  const lookupQuery = supabase.from('people').select('id').eq('user_id', userId).ilike('first_name', first);
-  if (last === null) {
-    lookupQuery.is('last_name', null);
-  } else {
-    lookupQuery.ilike('last_name', last);
-  }
-  const { data: existing, error: lookupError } = await lookupQuery.maybeSingle<{ id: string }>();
-
-  if (lookupError) {
-    throw lookupError;
-  }
-  if (existing?.id) {
-    return existing.id;
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const peopleTable = supabase.from('people') as any;
-  const { data: inserted, error: insertError } = await peopleTable
-    .insert({
-      user_id: userId,
-      first_name: first,
-      last_name: last
-    })
-    .select('id')
-    .maybeSingle();
-
-  if (insertError || !inserted) {
-    if ((insertError as { code?: string })?.code === '23505') {
-      // Race: unique constraint - reselect.
-      const retryQuery = supabase.from('people').select('id').eq('user_id', userId).ilike('first_name', first);
-      if (last === null) {
-        retryQuery.is('last_name', null);
-      } else {
-        retryQuery.ilike('last_name', last);
-      }
-      const { data: retry, error: retryError } = await retryQuery.maybeSingle<{ id: string }>();
-      if (retryError || !retry?.id) {
-        throw retryError ?? insertError;
-      }
-      return retry.id;
-    }
-    throw insertError ?? new Error('Failed to create person.');
-  }
-
-  return (inserted as { id: string }).id;
 }
 
 async function fetchTripGroup(
@@ -118,7 +63,6 @@ export async function GET(_: NextRequest) {
       `
     )
     .eq('user_id', user.id)
-    .order('name', { ascending: true })
     .order('created_at', { ascending: true });
 
   if (error) {
@@ -126,10 +70,12 @@ export async function GET(_: NextRequest) {
     return serverError('Failed to load trip groups.');
   }
 
-  const groups = ((data ?? []) as TripGroupRecord[]).map((group) => ({
-    ...group,
-    members: (group.members ?? []).map((member) => member.person).filter(Boolean) as PersonRow[]
-  }));
+  const groups = ((data ?? []) as TripGroupRecord[])
+    .map((group) => ({
+      ...group,
+      members: (group.members ?? []).map((member) => member.person).filter(Boolean) as PersonRow[]
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return ok({
     groups

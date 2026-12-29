@@ -2,6 +2,9 @@
 
 import { createClient } from '@supabase/supabase-js';
 
+import { createEncryptedFetch } from '../src/lib/encryption/encrypted-fetch';
+import { createTextCipher, parseMasterKey } from '../src/lib/encryption/text-cipher';
+
 function getEnv(name, fallback) {
   return process.env[name] ?? fallback;
 }
@@ -673,7 +676,11 @@ async function main() {
   const demoEmail = mustEnv('DEMO_USER_EMAIL', process.env.NEXT_PUBLIC_DEMO_EMAIL);
   const demoPassword = mustEnv('DEMO_USER_PASSWORD', process.env.NEXT_PUBLIC_DEMO_PASSWORD);
 
+  const masterKey = parseMasterKey(mustEnv('TEXT_ENCRYPTION_KEY'));
+  let cipher = null;
+
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    global: { fetch: createEncryptedFetch(() => cipher) },
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
@@ -695,6 +702,7 @@ async function main() {
   }
 
   const userId = demoUser.id;
+  cipher = createTextCipher(masterKey, userId);
 
   const { data: existingTrips, error: tripsLoadError } = await adminClient
     .from('trips')

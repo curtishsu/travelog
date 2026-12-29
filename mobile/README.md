@@ -30,6 +30,7 @@ Then open the project in Expo Go on iPhone.
 Add these to your Expo environment before starting the app:
 
 ```text
+EXPO_PUBLIC_API_URL
 EXPO_PUBLIC_SUPABASE_URL
 EXPO_PUBLIC_SUPABASE_ANON_KEY
 EXPO_PUBLIC_AUTH_DISABLED
@@ -41,8 +42,8 @@ EXPO_PUBLIC_MAPBOX_TOKEN
 Notes:
 
 - `EXPO_PUBLIC_MAPBOX_TOKEN` is needed for location search.
-- The mobile app uses direct Supabase auth and reads/writes.
-- Compound trip writes are routed through Supabase RPC functions added in the repo migrations.
+- `EXPO_PUBLIC_API_URL` is the web app's address, for example `https://your-app.vercel.app`.
+- Trips are read and saved through the web app's API, because only the web server can encrypt and decrypt them. Sign-in, settings and photo files use Supabase directly.
 
 ## Run the web app
 

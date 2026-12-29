@@ -18,14 +18,6 @@ export function TripDetailView({ trip, guestModeEnabled }: TripDetailViewProps) 
   const isReflectionMasked = guestModeEnabled && (isTripLocked || isReflectionLocked);
 
   // Debug diagnostics to track trip types reaching the detail view
-  console.log('[TripDetailView] render', {
-    tripId: trip.id,
-    tripTypeCount: tripTypes.length,
-    tripTypeValues: tripTypes.map((type) => type.type),
-    guestModeEnabled,
-    isTripLocked
-  });
-
   return (
     <div className="space-y-8">
       <header className="space-y-4">

@@ -13,6 +13,9 @@ export const personNameSchema = z.object({
       const trimmed = (value ?? '').trim();
       return trimmed.length ? trimmed : null;
     })
+    .refine((value) => value === null || value.length <= 40, {
+      message: 'Last name must be 40 characters or fewer'
+    })
 });
 
 export const personCreateSchema = personNameSchema;
@@ -34,6 +37,9 @@ export const personUpdateSchema = z
         if (value === undefined) return undefined;
         const trimmed = value.trim();
         return trimmed.length ? trimmed : null;
+      })
+      .refine((value) => value == null || value.length <= 40, {
+        message: 'Last name must be 40 characters or fewer'
       })
   })
   .refine((data) => data.firstName !== undefined || data.lastName !== undefined, {

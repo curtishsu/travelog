@@ -1,5 +1,12 @@
+import { headers } from 'next/headers';
+import { createClient } from '@supabase/supabase-js';
+
+import { createEncryptedFetch } from '@/lib/encryption/encrypted-fetch';
+import { createTextCipher, parseMasterKey, type TextCipher } from '@/lib/encryption/text-cipher';
+import { env } from '@/lib/env';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import type { Database } from '@/types/database';
 
 type ServerSupabaseClient = ReturnType<typeof createSupabaseServerClient>;
 type ServiceSupabaseClient = ReturnType<typeof createSupabaseServiceClient>;
@@ -60,10 +67,36 @@ async function ensureDemoUser(serviceClient: ServiceSupabaseClient) {
   return cachedDemoUserId;
 }
 
+/** Mobile apps send the Supabase access token in a header because they have no cookies. */
+function getBearerToken() {
+  const match = /^Bearer\s+(\S+)$/i.exec(headers().get('authorization') ?? '');
+  return match?.[1] ?? null;
+}
+
+function createTokenClient(token: string, customFetch: typeof fetch) {
+  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+    global: { fetch: customFetch, headers: { Authorization: `Bearer ${token}` } },
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+  }) as unknown as ServerSupabaseClient;
+}
+
 export async function getSupabaseForRequest(): Promise<SupabaseWithAuth> {
+  // The client exists before we know who is signed in, so the cipher is filled in afterwards.
+  let cipher: TextCipher | null = null;
+  const encryptedFetch = createEncryptedFetch(() => {
+    if (!cipher) {
+      throw new Error('Sign in before reading or saving encrypted text.');
+    }
+    return cipher;
+  });
+  const setCipherFor = (userId: string) => {
+    cipher = createTextCipher(parseMasterKey(env.TEXT_ENCRYPTION_KEY), userId);
+  };
+
   if (isAuthDisabled()) {
-    const serviceClient = createSupabaseServiceClient();
+    const serviceClient = createSupabaseServiceClient(encryptedFetch);
     const userId = await ensureDemoUser(serviceClient);
+    setCipherFor(userId);
     return {
       supabase: serviceClient,
       user: { id: userId },
@@ -71,11 +104,14 @@ export async function getSupabaseForRequest(): Promise<SupabaseWithAuth> {
     };
   }
 
-  const supabase = createSupabaseServerClient();
+  const token = getBearerToken();
+  const supabase = token
+    ? createTokenClient(token, encryptedFetch)
+    : createSupabaseServerClient(encryptedFetch);
   const {
     data: { user },
     error
-  } = await supabase.auth.getUser();
+  } = await (token ? supabase.auth.getUser(token) : supabase.auth.getUser());
 
   if (error || !user) {
     return {
@@ -85,6 +121,8 @@ export async function getSupabaseForRequest(): Promise<SupabaseWithAuth> {
       authError: error
     };
   }
+
+  setCipherFor(user.id);
 
   return {
     supabase,

@@ -45,10 +45,10 @@ export async function PATCH(request: NextRequest, context: { params: { personId:
 
   const { data: existing, error: loadError } = await supabase
     .from('people')
-    .select('id')
+    .select('id,first_name,last_name')
     .eq('id', context.params.personId)
     .eq('user_id', user.id)
-    .maybeSingle<{ id: string }>();
+    .maybeSingle<{ id: string; first_name: string; last_name: string | null }>();
 
   if (loadError) {
     console.error('[PATCH /api/people/:id] failed to load person', loadError);
@@ -59,7 +59,11 @@ export async function PATCH(request: NextRequest, context: { params: { personId:
     return notFound('Person not found.');
   }
 
-  const updates: Record<string, unknown> = {};
+  // Both names are always saved together, because uniqueness covers the full name.
+  const updates: Record<string, unknown> = {
+    first_name: existing.first_name,
+    last_name: existing.last_name
+  };
   if (parseResult.data.firstName !== undefined) {
     updates.first_name = parseResult.data.firstName;
   }

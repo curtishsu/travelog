@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 
 import { badRequest, noContent, notFound, ok, serverError, unauthorized } from '@/lib/http';
+import { getOrCreatePersonId } from '@/lib/people';
 import { tripGroupUpdateSchema } from '@/lib/schemas/trip-groups';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { RequestSupabaseClient } from '@/lib/supabase/context';
@@ -24,61 +25,6 @@ function normalizeLastName(value: string | undefined | null) {
   return trimmed.length ? trimmed : null;
 }
 
-async function getOrCreatePersonId(
-  supabase: RequestSupabaseClient,
-  userId: string,
-  firstName: string,
-  lastName: string | null
-): Promise<string> {
-  const first = firstName.trim();
-  const last = lastName?.trim() ? lastName.trim() : null;
-
-  const lookupQuery = supabase.from('people').select('id').eq('user_id', userId).ilike('first_name', first);
-  if (last === null) {
-    lookupQuery.is('last_name', null);
-  } else {
-    lookupQuery.ilike('last_name', last);
-  }
-  const { data: existing, error: lookupError } = await lookupQuery.maybeSingle<{ id: string }>();
-
-  if (lookupError) {
-    throw lookupError;
-  }
-  if (existing?.id) {
-    return existing.id;
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const peopleTable = supabase.from('people') as any;
-  const { data: inserted, error: insertError } = await peopleTable
-    .insert({
-      user_id: userId,
-      first_name: first,
-      last_name: last
-    })
-    .select('id')
-    .maybeSingle();
-
-  if (insertError || !inserted) {
-    if ((insertError as { code?: string })?.code === '23505') {
-      const retryQuery = supabase.from('people').select('id').eq('user_id', userId).ilike('first_name', first);
-      if (last === null) {
-        retryQuery.is('last_name', null);
-      } else {
-        retryQuery.ilike('last_name', last);
-      }
-      const { data: retry, error: retryError } = await retryQuery.maybeSingle<{ id: string }>();
-      if (retryError || !retry?.id) {
-        throw retryError ?? insertError;
-      }
-      return retry.id;
-    }
-    throw insertError ?? new Error('Failed to create person.');
-  }
-
-  return (inserted as { id: string }).id;
-}
-
 async function fetchTripGroup(
   supabase: RequestSupabaseClient,
   tripGroupId: string,
@@ -90,6 +36,7 @@ async function fetchTripGroup(
       `
         *,
         members:trip_group_people(
+          person_id,
           person:people(*)
         )
       `
@@ -199,7 +146,10 @@ export async function PATCH(request: NextRequest, context: { params: { tripGroup
             (nextLast !== undefined && nextLast !== ownedPerson.last_name);
 
           if (shouldUpdateName) {
-            const nameUpdates: Record<string, unknown> = {};
+            const nameUpdates: Record<string, unknown> = {
+              first_name: ownedPerson.first_name,
+              last_name: ownedPerson.last_name
+            };
             if (nextFirst !== undefined) {
               if (!nextFirst) {
                 return badRequest('First name is required.');

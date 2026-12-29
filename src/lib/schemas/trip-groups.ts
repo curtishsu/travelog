@@ -5,11 +5,17 @@ export const tripGroupMemberSchema = z.object({
   firstName: z
     .string()
     .optional()
-    .transform((value) => (value !== undefined ? value.trim() : value)),
+    .transform((value) => (value !== undefined ? value.trim() : value))
+    .refine((value) => value === undefined || value.length <= 40, {
+      message: 'Names must be 40 characters or fewer'
+    }),
   lastName: z
     .string()
     .optional()
     .transform((value) => (value !== undefined ? value.trim() : value))
+    .refine((value) => value === undefined || value.length <= 40, {
+      message: 'Names must be 40 characters or fewer'
+    })
 }).superRefine((data, ctx) => {
   // Member can be an existing person reference (id), or a new person payload.
   // Per spec: last name is optional, first name is required when creating a person.

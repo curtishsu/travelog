@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
 
 import { badRequest, created, ok, serverError, unauthorized } from '@/lib/http';
+import { comparePeople } from '@/lib/people';
 import { personCreateSchema } from '@/lib/schemas/people';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
+import type { Tables } from '@/types/database';
 
 export async function GET(_: NextRequest) {
   const { supabase, user } = await getSupabaseForRequest();
@@ -15,16 +17,15 @@ export async function GET(_: NextRequest) {
     .from('people')
     .select('*')
     .eq('user_id', user.id)
-    .order('first_name', { ascending: true })
-    .order('last_name', { ascending: true })
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .returns<Tables<'people'>[]>();
 
   if (error) {
     console.error('[GET /api/people] failed', error);
     return serverError('Failed to load people.');
   }
 
-  return ok({ people: data ?? [] });
+  return ok({ people: [...(data ?? [])].sort(comparePeople) });
 }
 
 export async function POST(request: NextRequest) {

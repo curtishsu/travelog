@@ -14,6 +14,8 @@ import type {
   TripSummary,
 } from '@/lib/types';
 
+const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+
 function normalizeTripDetail(trip: TripDetail): TripDetail {
   return {
     ...trip,
@@ -33,72 +35,42 @@ function normalizeTripTypeInput(values: string[] | undefined) {
   );
 }
 
-function parseRpcError(error: unknown) {
-  if (error instanceof Error) {
-    return error;
+// Trip text is encrypted with a key only the web server has, so trips are read and
+// saved through the web API. Sign-in, settings and photo files still use Supabase directly.
+async function apiRequest<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (!API_URL) {
+    throw new Error('EXPO_PUBLIC_API_URL is not set.');
   }
-  return new Error('Unknown request error');
+
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) {
+    throw new Error('Unauthorized');
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    method: options.method ?? 'GET',
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(payload?.error ?? 'Request failed.');
+  }
+  return payload as T;
 }
 
 export async function listTrips(): Promise<TripSummary[]> {
-  const { data, error } = await supabase
-    .from('trips')
-    .select(
-      `
-        id,
-        name,
-        timezone,
-        start_date,
-        end_date,
-        status,
-        created_at,
-        updated_at,
-        trip_types(type),
-        trip_days(
-          id,
-          day_index,
-          is_favorite,
-          trip_day_hashtags(
-            hashtag
-          )
-        )
-      `,
-    )
-    .order('start_date', { ascending: false })
-    .order('day_index', { foreignTable: 'trip_days', ascending: true });
-
-  if (error) {
-    throw error;
-  }
-
-  return (data ?? []) as TripSummary[];
+  const { trips } = await apiRequest<{ trips: TripSummary[] }>('/api/trips');
+  return trips;
 }
 
 export async function getTripDetail(tripId: string): Promise<TripDetail> {
-  const { data, error } = await supabase
-    .from('trips')
-    .select(
-      `
-        *,
-        trip_links(*),
-        trip_types(*),
-        trip_days(
-          *,
-          trip_locations(*),
-          photos(*),
-          trip_day_hashtags(*),
-          trip_day_paragraphs(*)
-        )
-      `,
-    )
-    .eq('id', tripId)
-    .single();
-
-  if (error || !data) {
-    throw error ?? new Error('Trip not found.');
-  }
-
-  return signTripPhotos(normalizeTripDetail(data as TripDetail));
+  const { trip } = await apiRequest<{ trip: TripDetail }>(`/api/trips/${tripId}`);
+  return normalizeTripDetail(trip);
 }
 
 export async function getGuestModeSettings(): Promise<GuestModeSettings> {
@@ -153,67 +125,57 @@ export async function getLandingRedirect() {
   };
 }
 
+type SavedTrip = { trip: { id: string }; overlapWarning: OverlapWarning | null };
+
 export async function createTrip(payload: TripOverviewPayload): Promise<{ tripId: string; overlapWarning: OverlapWarning | null }> {
-  const { data, error } = await supabase.rpc('mobile_create_trip', {
-    p_name: payload.name.trim(),
-    p_start_date: payload.startDate,
-    p_end_date: payload.endDate,
-    p_timezone: payload.timezone ?? null,
-    p_reflection: payload.reflection ?? null,
-    p_trip_types: normalizeTripTypeInput(payload.tripTypes),
+  const { trip, overlapWarning } = await apiRequest<SavedTrip>('/api/trips', {
+    method: 'POST',
+    body: {
+      name: payload.name.trim(),
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      timezone: payload.timezone?.trim() || undefined,
+      reflection: payload.reflection ?? undefined,
+      tripTypes: normalizeTripTypeInput(payload.tripTypes),
+    },
   });
 
-  if (error || !data?.[0]?.trip_id) {
-    throw parseRpcError(error);
-  }
-
-  return {
-    tripId: data[0].trip_id as string,
-    overlapWarning: (data[0].overlap_warning as OverlapWarning | null) ?? null,
-  };
+  return { tripId: trip.id, overlapWarning: overlapWarning ?? null };
 }
 
 export async function updateTripOverview(
   tripId: string,
   payload: TripOverviewPayload,
 ): Promise<{ tripId: string; overlapWarning: OverlapWarning | null }> {
-  const { data, error } = await supabase.rpc('mobile_update_trip_overview', {
-    p_trip_id: tripId,
-    p_name: payload.name.trim(),
-    p_start_date: payload.startDate,
-    p_end_date: payload.endDate,
-    p_timezone: payload.timezone ?? null,
-    p_reflection: payload.reflection ?? '',
-    p_trip_types: normalizeTripTypeInput(payload.tripTypes),
+  const { trip, overlapWarning } = await apiRequest<SavedTrip>(`/api/trips/${tripId}`, {
+    method: 'PATCH',
+    body: {
+      name: payload.name.trim(),
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      timezone: payload.timezone?.trim() || undefined,
+      reflection: payload.reflection ?? '',
+      tripTypes: normalizeTripTypeInput(payload.tripTypes),
+    },
   });
 
-  if (error || !data?.[0]?.trip_id) {
-    throw parseRpcError(error);
-  }
-
-  return {
-    tripId: data[0].trip_id as string,
-    overlapWarning: (data[0].overlap_warning as OverlapWarning | null) ?? null,
-  };
+  return { tripId: trip.id, overlapWarning: overlapWarning ?? null };
 }
 
 export async function updateTripDay(tripId: string, dayIndex: number, payload: TripDayUpdatePayload) {
-  const { error } = await supabase.rpc('mobile_update_trip_day', {
-    p_trip_id: tripId,
-    p_day_index: dayIndex,
-    p_highlight: payload.highlight ?? null,
-    p_journal_entry: payload.journalEntry ?? null,
-    p_paragraphs: payload.paragraphs ?? null,
-    p_is_favorite: payload.isFavorite ?? null,
-    p_hashtags: payload.hashtags ?? null,
-    p_locations_to_add: payload.locationsToAdd ?? null,
-    p_location_ids_to_remove: payload.locationIdsToRemove ?? null,
-    p_is_locked: payload.isLocked ?? null,
+  await apiRequest(`/api/trips/${tripId}/days/${dayIndex}`, {
+    method: 'PATCH',
+    body: {
+      highlight: payload.highlight ?? undefined,
+      journalEntry: payload.journalEntry ?? undefined,
+      paragraphs: payload.paragraphs,
+      isFavorite: payload.isFavorite,
+      hashtags: payload.hashtags?.map((tag) => tag.trim()).filter(Boolean),
+      locationsToAdd: payload.locationsToAdd,
+      locationIdsToRemove: payload.locationIdsToRemove,
+      isLocked: payload.isLocked,
+    },
   });
-
-  if (error) {
-    throw parseRpcError(error);
-  }
 }
 
 export async function deleteTrip(tripId: string) {
@@ -223,47 +185,9 @@ export async function deleteTrip(tripId: string) {
   }
 }
 
-const SIGNED_PHOTO_URL_TTL_SECONDS = 60 * 60;
-
 function extractStoragePath(url: string) {
   const path = url.match(/\/storage\/v1\/object\/(?:public|sign)\/photos\/([^?#]+)/)?.[1];
   return path ? decodeURIComponent(path) : null;
-}
-
-/** Replaces stored photo URLs with links that expire, so photos load from the private bucket. */
-async function signTripPhotos(trip: TripDetail): Promise<TripDetail> {
-  const paths = trip.trip_days
-    .flatMap((day) => day.photos ?? [])
-    .flatMap((photo) => [photo.thumbnail_url, photo.full_url])
-    .map(extractStoragePath)
-    .filter((path): path is string => path !== null);
-
-  if (!paths.length) {
-    return trip;
-  }
-
-  const { data, error } = await supabase.storage
-    .from('photos')
-    .createSignedUrls(paths, SIGNED_PHOTO_URL_TTL_SECONDS);
-  if (error) {
-    console.warn('Failed to sign photo URLs', error);
-    return trip;
-  }
-
-  const signedByPath = new Map(data.map((item) => [item.path, item.error ? null : item.signedUrl]));
-  const sign = (url: string) => signedByPath.get(extractStoragePath(url)) || url;
-
-  return {
-    ...trip,
-    trip_days: trip.trip_days.map((day) => ({
-      ...day,
-      photos: (day.photos ?? []).map((photo) => ({
-        ...photo,
-        thumbnail_url: sign(photo.thumbnail_url),
-        full_url: sign(photo.full_url),
-      })),
-    })),
-  };
 }
 
 export async function deletePhoto(photoId: string, fullUrl?: string | null, thumbnailUrl?: string | null) {

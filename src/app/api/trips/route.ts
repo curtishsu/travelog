@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
 
+import type { TripDetail } from '@/features/trips/types';
 import { getDateRange, getTripDuration, toISODate } from '@/lib/date';
 import { badRequest, created, ok, serverError, unauthorized } from '@/lib/http';
 import { tripCreateSchema } from '@/lib/schemas/trips';
+import { signTripDayPhotos } from '@/lib/storage';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import type { RequestSupabaseClient } from '@/lib/supabase/context';
 import { normalizeTimeZone } from '@/lib/timezone';
@@ -13,7 +15,22 @@ type TripLinkInsert = Database['public']['Tables']['trip_links']['Insert'];
 type TripTypeInsert = Database['public']['Tables']['trip_types']['Insert'];
 type TripRow = Database['public']['Tables']['trips']['Row'];
 
-export async function GET() {
+const TRIP_DETAILS = `
+  *,
+  trip_links(*),
+  trip_types(*),
+  trip_days(
+    *,
+    trip_locations(*),
+    photos(*),
+    trip_day_hashtags(*),
+    trip_day_paragraphs(*)
+  ),
+  trip_companion_groups(trip_group_id),
+  trip_companion_people(person_id)
+`;
+
+export async function GET(request: NextRequest) {
   const { supabase, user } = await getSupabaseForRequest();
 
   if (!user) {
@@ -22,12 +39,44 @@ export async function GET() {
 
   const userId = user.id;
 
+  // The iOS app loads everything at once and works from that.
+  if (request.nextUrl.searchParams.get('include') === 'details') {
+    const { data: detailedTrips, error: detailsError } = await supabase
+      .from('trips')
+      .select(TRIP_DETAILS)
+      .eq('user_id', userId)
+      .order('start_date', { ascending: false })
+      .order('day_index', { foreignTable: 'trip_days', ascending: true })
+      .order('position', { foreignTable: 'trip_days.trip_day_paragraphs', ascending: true });
+
+    if (detailsError) {
+      return serverError('Failed to fetch trips.');
+    }
+
+    // One signing request covers the photos of every trip.
+    const trips = (detailedTrips ?? []) as unknown as TripDetail[];
+    const signedDays = await signTripDayPhotos(
+      supabase,
+      userId,
+      trips.flatMap((trip) => trip.trip_days)
+    );
+    const daysById = new Map(signedDays.map((day) => [day.id, day]));
+
+    return ok({
+      trips: trips.map((trip) => ({
+        ...trip,
+        trip_days: trip.trip_days.map((day) => daysById.get(day.id) ?? day)
+      }))
+    });
+  }
+
   const { data, error } = await supabase
     .from('trips')
     .select(
       `
         id,
         name,
+        timezone,
         start_date,
         end_date,
         status,
@@ -74,7 +123,7 @@ export async function POST(request: NextRequest) {
 
   const userId = user.id;
 
-  const { name, startDate, endDate, links, tripTypes, tripGroupId, companionGroupIds, companionPersonIds } =
+  const { name, reflection, startDate, endDate, links, tripTypes, tripGroupId, companionGroupIds, companionPersonIds } =
     parsedResult.data;
   const headerTimeZone =
     normalizeTimeZone(request.headers.get('x-time-zone')) ??
@@ -137,6 +186,7 @@ export async function POST(request: NextRequest) {
       timezone,
       start_date: startDateISO,
       end_date: endDateISO,
+      reflection: reflection ?? null,
       status: 'draft',
       trip_group_id: resolvedTripGroupId
     });
@@ -177,7 +227,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (tripTypes?.length) {
-      const typeRows: TripTypeInsert[] = tripTypes.map((type) => ({
+      const typeRows: TripTypeInsert[] = Array.from(new Set(tripTypes)).map((type) => ({
         trip_id: insertedTrips.id,
         type
       }));
