@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 
 import { badRequest, ok, serverError, unauthorized } from '@/lib/http';
 import { tripDayUpdateSchema } from '@/lib/schemas/trips';
+import { signTripDayPhotos } from '@/lib/storage';
 import { getSupabaseForRequest } from '@/lib/supabase/context';
 import { inferTimeZoneFromCoordinates } from '@/lib/timezone.server';
 import type { Database } from '@/types/database';
@@ -359,7 +360,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       throw refreshError ?? new Error('Failed to reload trip day.');
     }
 
-    return ok({ tripDay: typedRefreshedDay });
+    const [signedDay] = await signTripDayPhotos(supabase, userId, [typedRefreshedDay]);
+
+    return ok({ tripDay: signedDay });
   } catch (error) {
     console.error('[PATCH /api/trips/:id/days/:dayIndex] failed', error);
     return serverError('Failed to update trip day.');
