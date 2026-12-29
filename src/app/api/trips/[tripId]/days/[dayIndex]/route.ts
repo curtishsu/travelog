@@ -250,7 +250,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
       if (incomingParagraphs.length) {
         const paragraphRows: TripDayParagraphInsert[] = incomingParagraphs.map((paragraph, index) => ({
-          id: paragraph.id,
+          id: paragraph.id ?? crypto.randomUUID(),
           trip_day_id: tripDay.id,
           position: index + 1,
           text: paragraph.text,

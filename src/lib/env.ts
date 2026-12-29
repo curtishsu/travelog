@@ -6,6 +6,7 @@ export const env = createEnv({
     SUPABASE_URL: z.string().url(),
     SUPABASE_ANON_KEY: z.string(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    TEXT_ENCRYPTION_KEY: z.string().min(1),
     CRON_SECRET: z.string().min(1).optional(),
     MAPBOX_TOKEN: z.string().optional(),
     AUTH_DISABLED: z

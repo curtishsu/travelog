@@ -32,6 +32,7 @@ export const tripTypeSchema = z
 export const tripCreateSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
+    reflection: z.string().max(7000).nullable().optional(),
     startDate: z.coerce.date({ errorMap: () => ({ message: 'startDate must be a valid date' }) }),
     endDate: z.coerce.date({ errorMap: () => ({ message: 'endDate must be a valid date' }) }),
     links: z.array(tripLinkSchema).max(20).optional().default([]),

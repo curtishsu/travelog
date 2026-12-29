@@ -274,7 +274,7 @@ export async function PATCH(request: NextRequest, context: { params: { tripId: s
       if (!parseResult.data.tripTypes?.length) {
         return;
       }
-      const typeRows: TripTypeInsert[] = parseResult.data.tripTypes.map((type) => ({
+      const typeRows: TripTypeInsert[] = Array.from(new Set(parseResult.data.tripTypes)).map((type) => ({
         trip_id: tripId,
         type
       }));

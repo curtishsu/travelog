@@ -352,24 +352,6 @@ export async function calculateStats(
         }
       : null;
 
-  console.log('[calculateStats] most visited summary', {
-    totalLocations: locationSummaries.length,
-    maxTripCount,
-    maxDayCount,
-    trips: mostVisitedTrips.map((item) => ({
-      city: item.city,
-      country: item.country,
-      tripCount: item.tripCount,
-      daysHere: item.daysHere
-    })),
-    days: mostVisitedDays.map((item) => ({
-      city: item.city,
-      country: item.country,
-      tripCount: item.tripCount,
-      daysHere: item.daysHere
-    }))
-  });
-
   const completedTripIds = trips.filter((trip) => trip.end_date < todayISO).map((trip) => trip.id);
   const completedTripIdSet = new Set(completedTripIds);
 

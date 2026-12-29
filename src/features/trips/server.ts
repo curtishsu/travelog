@@ -94,11 +94,6 @@ export async function loadTripDetail(tripId: string): Promise<TripDetailResult> 
 
   const guestModeEnabled = settingsData?.guest_mode_enabled ?? false;
 
-  const typesProbe = await supabase
-    .from('trip_types')
-    .select('id, trip_id, type')
-    .eq('trip_id', tripId);
-
   const rawTrip = data as unknown as TripDetail;
   const trip = normalizeTripDetail(rawTrip);
 
@@ -111,19 +106,6 @@ export async function loadTripDetail(tripId: string): Promise<TripDetailResult> 
           .filter(Boolean) as NonNullable<TripDetail['trip_group']>['members']
       }
     : null;
-
-  // Debug: surface trip type shape arriving from Supabase
-  console.log('[loadTripDetail] trip types snapshot', {
-    tripId,
-    guestModeEnabled,
-    tripTypeCount: trip.trip_types?.length ?? 0,
-    tripTypeSample: (trip.trip_types ?? []).slice(0, 5).map((type) => ({
-      id: type.id,
-      type: type.type
-    })),
-    directCount: typesProbe.data?.length ?? 0,
-    probeError: typesProbe.error
-  });
 
   return {
     trip: {

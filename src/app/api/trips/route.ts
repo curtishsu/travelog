@@ -13,7 +13,22 @@ type TripLinkInsert = Database['public']['Tables']['trip_links']['Insert'];
 type TripTypeInsert = Database['public']['Tables']['trip_types']['Insert'];
 type TripRow = Database['public']['Tables']['trips']['Row'];
 
-export async function GET() {
+const TRIP_DETAILS = `
+  *,
+  trip_links(*),
+  trip_types(*),
+  trip_days(
+    *,
+    trip_locations(*),
+    photos(*),
+    trip_day_hashtags(*),
+    trip_day_paragraphs(*)
+  ),
+  trip_companion_groups(trip_group_id),
+  trip_companion_people(person_id)
+`;
+
+export async function GET(request: NextRequest) {
   const { supabase, user } = await getSupabaseForRequest();
 
   if (!user) {
@@ -22,12 +37,30 @@ export async function GET() {
 
   const userId = user.id;
 
+  // The iOS app loads everything at once and works from that.
+  if (request.nextUrl.searchParams.get('include') === 'details') {
+    const { data: detailedTrips, error: detailsError } = await supabase
+      .from('trips')
+      .select(TRIP_DETAILS)
+      .eq('user_id', userId)
+      .order('start_date', { ascending: false })
+      .order('day_index', { foreignTable: 'trip_days', ascending: true })
+      .order('position', { foreignTable: 'trip_days.trip_day_paragraphs', ascending: true });
+
+    if (detailsError) {
+      return serverError('Failed to fetch trips.');
+    }
+
+    return ok({ trips: detailedTrips ?? [] });
+  }
+
   const { data, error } = await supabase
     .from('trips')
     .select(
       `
         id,
         name,
+        timezone,
         start_date,
         end_date,
         status,
@@ -74,7 +107,7 @@ export async function POST(request: NextRequest) {
 
   const userId = user.id;
 
-  const { name, startDate, endDate, links, tripTypes, tripGroupId, companionGroupIds, companionPersonIds } =
+  const { name, reflection, startDate, endDate, links, tripTypes, tripGroupId, companionGroupIds, companionPersonIds } =
     parsedResult.data;
   const headerTimeZone =
     normalizeTimeZone(request.headers.get('x-time-zone')) ??
@@ -137,6 +170,7 @@ export async function POST(request: NextRequest) {
       timezone,
       start_date: startDateISO,
       end_date: endDateISO,
+      reflection: reflection ?? null,
       status: 'draft',
       trip_group_id: resolvedTripGroupId
     });
@@ -177,7 +211,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (tripTypes?.length) {
-      const typeRows: TripTypeInsert[] = tripTypes.map((type) => ({
+      const typeRows: TripTypeInsert[] = Array.from(new Set(tripTypes)).map((type) => ({
         trip_id: insertedTrips.id,
         type
       }));
