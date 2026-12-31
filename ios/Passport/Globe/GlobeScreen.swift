@@ -5,7 +5,6 @@ struct GlobeScreen: View {
     private enum Panel { case filter, timeline }
 
     @Environment(TripStore.self) private var store
-    @Environment(PhotoUploads.self) private var uploads
     @State private var mode: PlaceMode = .country
     @State private var colorMode: ColorMode = .none
     @State private var selected: Place?
@@ -60,7 +59,6 @@ struct GlobeScreen: View {
         .sheet(item: $selected, onDismiss: showNextPanel) { place in
             PlaceSheet(place: place)
                 .environment(store)
-                .environment(uploads)
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 .presentationContentInteraction(.scrolls)

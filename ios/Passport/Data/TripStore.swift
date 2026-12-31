@@ -353,15 +353,25 @@ final class TripStore {
         }
     }
 
+    /// Loads one trip again, to see what the server has after an answer got lost.
+    func refreshTrip(_ id: UUID) async throws -> Trip {
+        let trip = try await repository.fetchTrip(id)
+        await commit { trips in
+            if let index = trips.firstIndex(where: { $0.id == id }) { trips[index] = trip }
+        }
+        return trip
+    }
+
     func searchPlaces(_ query: String) async throws -> [PlaceSuggestion] {
         try await repository.searchPlaces(query)
     }
 
-    func uploadPhoto(_ jpeg: Data, to dayID: UUID, of tripID: UUID, progress: @escaping @Sendable (Double) -> Void) async throws {
+    func uploadPhoto(_ jpeg: Data, to dayID: UUID, of tripID: UUID, progress: @escaping @Sendable (Double) -> Void) async throws -> TripPhoto {
         let photo = try await repository.uploadPhoto(jpeg, tripID: tripID, dayID: dayID, progress: progress)
         await commitDay(dayID, of: tripID) { day in
             if !day.photos.contains(where: { $0.id == photo.id }) { day.photos.append(photo) }
         }
+        return photo
     }
 
     func deletePhoto(_ photoID: UUID, from dayID: UUID, of tripID: UUID) async throws {

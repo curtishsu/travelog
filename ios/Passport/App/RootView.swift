@@ -31,14 +31,11 @@ private struct SignedInView: View {
     private enum Screen { case journal, globe, stats, settings }
 
     @State private var store: TripStore
-    @State private var uploads: PhotoUploads
     @State private var screen: Screen = .journal
     @State private var hasOpenedGlobe = false
 
     init(repository: TripRepository, userID: UUID) {
-        let store = TripStore(repository: repository, userID: userID)
-        _store = State(initialValue: store)
-        _uploads = State(initialValue: PhotoUploads(store: store))
+        _store = State(initialValue: TripStore(repository: repository, userID: userID))
     }
 
     var body: some View {
@@ -53,7 +50,6 @@ private struct SignedInView: View {
         }
         .onChange(of: screen) { if screen == .globe { hasOpenedGlobe = true } }
         .environment(store)
-        .environment(uploads)
         .task { await store.load() }
     }
 }

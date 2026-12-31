@@ -259,6 +259,31 @@ struct DayDraft: Equatable {
         return nil
     }
 
+    /// These edits on top of a newer copy of the day. Anything that's saved already drops out, so
+    /// saving again can't repeat it.
+    func rebased(from old: TripDay, onto new: TripDay) -> DayDraft {
+        let before = DayDraft(old)
+        var draft = self
+        let after = DayDraft(new)
+        if highlight == before.highlight { draft.highlight = after.highlight }
+        if savedParagraphs.map(\.text) == before.savedParagraphs.map(\.text), savedParagraphs.map(\.isStory) == before.savedParagraphs.map(\.isStory) {
+            draft.paragraphs = after.paragraphs
+        }
+        if hashtags == before.hashtags { draft.hashtags = after.hashtags }
+        if isFavorite == before.isFavorite { draft.isFavorite = after.isFavorite }
+        if isLocked == before.isLocked { draft.isLocked = after.isLocked }
+        var added = new.locations.filter { location in !old.locations.contains { $0.id == location.id } }
+        draft.newPlaces = newPlaces.filter { new in
+            guard let index = added.firstIndex(where: {
+                $0.displayName == new.place.displayName && $0.city == new.place.city && $0.country == new.place.country
+            }) else { return true }
+            added.remove(at: index)
+            return false
+        }
+        draft.removedPlaceIDs = removedPlaceIDs.intersection(new.locations.map(\.id))
+        return draft
+    }
+
     /// Only what's different from the saved day, or nil if nothing is.
     func changes(from day: TripDay) -> DayUpdate? {
         let original = DayDraft(day)

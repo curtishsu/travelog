@@ -179,9 +179,12 @@ struct TripPhoto: Codable, Identifiable, Hashable {
     let id: UUID
     let thumbnailURL: String
     let fullURL: String
+    /// The full photo's size in pixels.
+    let width: Int?
+    let height: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id
+        case id, width, height
         case thumbnailURL = "thumbnail_url"
         case fullURL = "full_url"
     }
