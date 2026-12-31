@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sends requests to the Passport web app, whose server encrypts and decrypts journal text.
+/// Sends requests to the Travelog web app, whose server encrypts and decrypts journal text.
 struct WebAPI: Sendable {
     let baseURL: URL
     var session = URLSession(configuration: .ephemeral)
@@ -89,7 +89,7 @@ struct WebAPI: Sendable {
         do {
             return try JSONDecoder().decode(Response.self, from: data)
         } catch {
-            throw APIError(message: "The Passport server sent an answer this version of the app can't read.")
+            throw APIError(message: "The Travelog server sent an answer this version of the app can't read.")
         }
     }
 }
@@ -115,7 +115,7 @@ struct APIError: LocalizedError, Equatable {
         guard let error = try? JSONDecoder().decode(ErrorBody.self, from: body) else {
             message = status == 413
                 ? "That's too large to upload."
-                : "The Passport server returned an error (\(status))."
+                : "The Travelog server returned an error (\(status))."
             return
         }
         serverMessage = error.error

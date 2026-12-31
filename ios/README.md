@@ -1,6 +1,6 @@
-# Passport for iOS
+# Travelog for iOS
 
-Native SwiftUI app. It uses the same Supabase project as the web app, so the same trips show up in both.
+Native SwiftUI app. It uses the same Supabase project as the web app, so the same trips show up in both. The folder, Xcode project and bundle ID still use the earlier name, Passport.
 
 ## Run it
 

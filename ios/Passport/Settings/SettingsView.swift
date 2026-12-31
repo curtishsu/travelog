@@ -36,7 +36,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .sheet(isPresented: $isAskingForPassword) { GuestModePasswordView().presentationDetents([.medium, .large]) }
             .errorAlert("Guest Mode is still off", message: $guestModeError)
-            .confirmationDialog("Sign out of Passport?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
+            .confirmationDialog("Sign out of Travelog?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {
                     Task {
                         do { try await auth.signOut() } catch { signOutError = error.localizedDescription }
@@ -85,7 +85,7 @@ private struct GuestModePasswordView: View {
                     if let error {
                         Text(error).foregroundStyle(.red)
                     } else {
-                        Text("Enter your Passport account password to show locked entries again.")
+                        Text("Enter your Travelog account password to show locked entries again.")
                     }
                 }
             }
